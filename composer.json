@@ -61,7 +61,7 @@
         "ext-ds": "*",
         "doctrine/collections": "^2.6 || ^3.1",
         "symfony/cache-contracts": "^3.7",
-        "symfony/config": "8.1.*",
+        "symfony/config": "8.2.*",
         "symfony/dependency-injection": "8.1.*",
         "symfony/http-foundation": "8.1.*",
         "symfony/http-kernel": "8.1.*",
