@@ -138,4 +138,30 @@ final class AccessorTest extends TestCase
 
         self::assertTrue($this->accessor->hasAccessToChildren(new ArrayCollection([$open1, $open2])));
     }
+
+    #[Test]
+    public function resetDropsItemAndRoleDecisionsAndKeepsAndSemantics(): void
+    {
+        $user = 'alice';
+        $grants = ['alice' => ['ROLE_USER' => true, 'ROLE_ADMIN' => false], 'bob' => ['ROLE_USER' => true, 'ROLE_ADMIN' => true]];
+        $this->authChecker->method('isGranted')
+            ->willReturnCallback(static function (string $role) use (&$user, $grants): bool {
+                return $grants[$user][$role];
+            });
+
+        $item = new Item('admin', ['roles' => ['ROLE_USER', 'ROLE_ADMIN']]);
+        $other = new Item('user', ['roles' => ['ROLE_USER']]);
+
+        self::assertFalse($this->accessor->hasAccess($item));
+        self::assertTrue($this->accessor->hasAccess($other));
+
+        $user = 'bob';
+        self::assertFalse($this->accessor->hasAccess($item), 'Stale decision before reset');
+
+        self::assertInstanceOf(\Symfony\Contracts\Service\ResetInterface::class, $this->accessor);
+        $this->accessor->reset();
+
+        self::assertTrue($this->accessor->hasAccess($item));
+        self::assertTrue($this->accessor->hasAccess($other));
+    }
 }

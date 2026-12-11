@@ -15,8 +15,9 @@ use ChamberOrchestra\MenuBundle\Menu\Item;
 use Doctrine\Common\Collections\Collection;
 use Ds\Map;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
-class Accessor
+class Accessor implements ResetInterface
 {
     /** @var array<string, bool> */
     private array $grants = [];
@@ -25,6 +26,12 @@ class Accessor
 
     public function __construct(private readonly AuthorizationCheckerInterface $authorizationChecker)
     {
+        $this->map = new Map();
+    }
+
+    public function reset(): void
+    {
+        $this->grants = [];
         $this->map = new Map();
     }
 
