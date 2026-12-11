@@ -252,7 +252,7 @@ $nav = new ClosureNavigation(
 
 Each cached `ClosureNavigation` **must** have a unique `cacheKey` — without one, all instances share the same key and overwrite each other.
 
-The cache namespace prefix defaults to `$NAVIGATION$` and can be changed via bundle configuration.
+The cache namespace prefix defaults to `$NAVIGATION$` and can be changed via bundle configuration. Cache keys are a hashed `v2.` tuple of namespace, navigation class and `getCacheKey()`; entries written by earlier versions are ignored (clear the navigation cache on upgrade to free them).
 
 ---
 
