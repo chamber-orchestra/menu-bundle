@@ -1,0 +1,24 @@
+{# The shape of a real menu template: macros of the template itself (one is recursive), the helpers of the bundle (matcher, accessor), labels as text and an icon as trusted markup. #}
+{%- macro attributes(attributes) -%}
+    {%- for name, value in attributes -%}
+        {%- if value is not none and value is not same as(false) %} {{ name }}="{{ value is same as(true) ? name : value }}"{% endif -%}
+    {%- endfor -%}
+{%- endmacro -%}
+{%- macro node(child, matcher, accessor) -%}
+    {%- import _self as menu -%}
+    {%- if accessor.hasAccess(child) %}
+    <li{{ menu.attributes({class: matcher.current(child) ? 'active' : (matcher.ancestor(child) ? 'ancestor' : false)}) }}>
+        <a{{ menu.attributes(child.option('attr')|default({})) }} href="{{ child.uri }}">
+            {%- if child.getExtra('icon') %}<i class="{{ child.getExtra('icon') }}"></i>{% endif -%}
+            {{ child.label }}
+        </a>
+        {%- if child.children is not empty %}<ul>{% for sub in child %}{{ menu.node(sub, matcher, accessor) }}{% endfor %}</ul>{% endif -%}
+    </li>
+    {%- endif -%}
+{%- endmacro -%}
+{%- import _self as menu -%}
+<ul{{ menu.attributes(options.attr|default({})) }}>
+{%- for child in root -%}
+    {{ menu.node(child, matcher, accessor) }}
+{%- endfor %}
+</ul>

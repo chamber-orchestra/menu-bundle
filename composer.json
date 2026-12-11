@@ -68,13 +68,16 @@
         "symfony/routing": "8.2.*",
         "symfony/security-core": "8.2.*",
         "symfony/translation-contracts": "^3.7",
-        "twig/twig": "^3.29"
+        "twig/twig": "^3.29 || ^4.0"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
         "phpstan/phpstan": "^2.2",
         "phpunit/phpunit": "^13.3",
-        "symfony/cache": "8.2.*"
+        "symfony/cache": "8.2.*",
+    "symfony/framework-bundle": "8.2.*",
+    "symfony/security-bundle": "8.2.*",
+    "symfony/twig-bundle": "8.2.*"
     },
     "autoload": {
         "psr-4": {

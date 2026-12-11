@@ -44,7 +44,7 @@ A **Symfony 8** bundle for building navigation menus, sidebars, and breadcrumbs 
 | doctrine/collections | `^2.0 \|\| ^3.0` |
 | symfony/\* | `^8.0` |
 | symfony/translation-contracts | `^3.4` |
-| twig/twig | `^3.0` |
+| twig/twig | `^3.29 \|\| ^4.0` |
 
 ---
 
