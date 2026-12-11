@@ -86,7 +86,6 @@
             "Tests\\": "tests/"
         }
     },
-    "minimum-stability": "beta",
     "config": {
         "sort-packages": true
     },
@@ -100,6 +99,5 @@
         "analyse": "vendor/bin/phpstan analyse",
         "cs-fix": "vendor/bin/php-cs-fixer fix",
         "cs-check": "vendor/bin/php-cs-fixer fix --dry-run --diff"
-    },
-    "prefer-stable": true
+    }
 }
