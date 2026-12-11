@@ -14,6 +14,7 @@ namespace Tests\Integrational;
 use ChamberOrchestra\MenuBundle\Factory\Factory;
 use ChamberOrchestra\MenuBundle\Menu\MenuBuilder;
 use ChamberOrchestra\MenuBundle\Navigation\AbstractCachedNavigation;
+use ChamberOrchestra\MenuBundle\Navigation\ClosureNavigation;
 use ChamberOrchestra\MenuBundle\NavigationFactory;
 use ChamberOrchestra\MenuBundle\Registry\NavigationRegistry;
 use PHPUnit\Framework\Attributes\Test;
@@ -129,6 +130,22 @@ final class CachedNavigationFactoryTest extends TestCase
         $root2 = $factory->create($nav, []);
 
         self::assertSame($root1, $root2, 'Same item instance returned from in-memory dedup');
+    }
+
+    #[Test]
+    public function closureNavigationsWithDifferentCacheKeysAreBuiltSeparately(): void
+    {
+        $a = new ClosureNavigation(static fn (MenuBuilder $b) => $b->add('a'), 'key_a', 60);
+        $b = new ClosureNavigation(static fn (MenuBuilder $b) => $b->add('b'), 'key_b', 60);
+
+        $factory = $this->makeFactory($this->cache);
+
+        self::assertSame('a', $factory->create($a, [])->getFirstChild()->getName());
+        self::assertSame('b', $factory->create($b, [])->getFirstChild()->getName());
+        self::assertSame('a', $factory->create($a, [])->getFirstChild()->getName(), 'Repeated A is a hit');
+
+        $factory->reset();
+        self::assertSame('b', $factory->create($b, [])->getFirstChild()->getName(), 'Works after reset');
     }
 
     private function makeNav(): AbstractCachedNavigation

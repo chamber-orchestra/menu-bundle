@@ -11,7 +11,10 @@ declare(strict_types=1);
 
 namespace Tests\Integrational;
 
+use ChamberOrchestra\MenuBundle\Factory\Extension\BadgeExtension;
+use ChamberOrchestra\MenuBundle\Factory\Extension\CounterExtension;
 use ChamberOrchestra\MenuBundle\Factory\Extension\RuntimeExtensionInterface;
+use ChamberOrchestra\MenuBundle\Factory\Extension\VisibilityExtension;
 use ChamberOrchestra\MenuBundle\Factory\Factory;
 use ChamberOrchestra\MenuBundle\Menu\Item;
 use ChamberOrchestra\MenuBundle\Menu\MenuBuilder;
@@ -21,6 +24,7 @@ use ChamberOrchestra\MenuBundle\Registry\NavigationRegistry;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Contracts\Cache\CacheInterface;
 
@@ -179,6 +183,65 @@ final class RuntimeExtensionTest extends TestCase
 
         self::assertSame(10, $root->getFirstChild()->getBadge());
         self::assertSame(7, $root->getLastChild()->getBadge());
+    }
+
+    #[Test]
+    public function closureOptionsSurviveSerializingCacheAndAreRecomputedPerFactory(): void
+    {
+        $dir = \sys_get_temp_dir().'/menu_closure_'.\bin2hex(\random_bytes(4));
+        $cache = new TagAwareAdapter(new FilesystemAdapter('t', 0, $dir));
+        $state = new \stdClass();
+        $state->n = 0;
+
+        $nav = new class($state) extends AbstractCachedNavigation {
+            public int $buildCount = 0;
+
+            public function __construct(private readonly \stdClass $state)
+            {
+                parent::__construct();
+            }
+
+            public function build(MenuBuilder $builder, array $options = []): void
+            {
+                ++$this->buildCount;
+                $state = $this->state;
+                $builder->add('inbox', [
+                    'label' => 'v'.$this->buildCount,
+                    'badge' => static fn (): int => $state->n,
+                    'visible' => static fn (): bool => 0 === $state->n % 2,
+                    'counters' => ['new' => static fn (): int => $state->n * 10, 'static' => 3],
+                ]);
+            }
+        };
+
+        try {
+            $make = function () use ($cache): NavigationFactory {
+                $f = $this->makeFactory($cache);
+                $f->addRuntimeExtensions([new BadgeExtension(), new VisibilityExtension(), new CounterExtension()]);
+
+                return $f;
+            };
+
+            $state->n = 1;
+            $first = $make()->create($nav, [])->getFirstChild();
+            self::assertSame(1, $first->getBadge());
+            self::assertSame('v1', $first->getLabel());
+
+            $state->n = 2;
+            $inbox = $make()->create($nav, [])->getFirstChild();
+            self::assertSame(2, $inbox->getBadge());
+            self::assertTrue($inbox->getExtra('visible'));
+            self::assertSame(['new' => 20, 'static' => 3], $inbox->getExtra('counters'));
+            self::assertSame('v1', $inbox->getLabel(), 'Static part is served from the cache');
+
+            $state->n = 3;
+            $inbox = $make()->create($nav, [])->getFirstChild();
+            self::assertSame(3, $inbox->getBadge());
+            self::assertFalse($inbox->getExtra('visible'));
+            self::assertSame(['new' => 30, 'static' => 3], $inbox->getExtra('counters'));
+        } finally {
+            new \Symfony\Component\Filesystem\Filesystem()->remove($dir);
+        }
     }
 
     private function makeFactory(?CacheInterface $cache = null): NavigationFactory

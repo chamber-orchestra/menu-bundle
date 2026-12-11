@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ChamberOrchestra\MenuBundle;
 
+use ChamberOrchestra\MenuBundle\Exception\LogicException;
 use ChamberOrchestra\MenuBundle\Factory\Extension\RuntimeExtensionInterface;
 use ChamberOrchestra\MenuBundle\Factory\Factory;
 use ChamberOrchestra\MenuBundle\Menu\Item;
@@ -68,15 +69,17 @@ class NavigationFactory implements ResetInterface
             return $built;
         }
 
-        $key = $nav::class;
+        $key = $this->createCacheKey($nav);
 
         if (isset($this->built[$key])) {
             return $this->built[$key];
         }
 
+        $miss = false;
         $cached = $this->cache->get(
-            $this->createCacheKey($nav),
-            function (ItemInterface $item) use ($nav, $options): Item {
+            $key,
+            function (ItemInterface $item) use ($nav, $options, &$miss): Item {
+                $miss = true;
                 $nav->configureCacheItem($item);
 
                 $builder = $this->createNewBuilder();
@@ -86,6 +89,13 @@ class NavigationFactory implements ResetInterface
             },
             $nav->getCacheBeta(),
         );
+
+        if (!$miss && $this->hasPendingClosures($cached)) {
+            // Closures are not serializable: take them from a fresh build, the static tree stays cached.
+            $builder = $this->createNewBuilder();
+            $nav->build($builder, $options);
+            $this->restoreClosures($cached, $builder->build());
+        }
 
         $this->applyRuntimeExtensions($cached);
 
@@ -104,6 +114,40 @@ class NavigationFactory implements ResetInterface
     {
         foreach ($extensions as $extension) {
             $this->runtimeExtensions[] = $extension;
+        }
+    }
+
+    private function hasPendingClosures(Item $item): bool
+    {
+        if ($item->hasPendingClosures()) {
+            return true;
+        }
+
+        foreach ($item as $child) {
+            if ($this->hasPendingClosures($child)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function restoreClosures(Item $cached, Item $fresh): void
+    {
+        if ($cached->hasPendingClosures()) {
+            $cached->restoreClosures($fresh);
+        }
+
+        $freshChildren = [];
+        foreach ($fresh as $child) {
+            $freshChildren[$child->getName()] ??= $child;
+        }
+
+        foreach ($cached as $child) {
+            if (!isset($freshChildren[$child->getName()])) {
+                throw new LogicException(\sprintf('Cached item "%s" is missing in the rebuilt navigation; invalidate the navigation cache.', $child->getName()));
+            }
+            $this->restoreClosures($child, $freshChildren[$child->getName()]);
         }
     }
 

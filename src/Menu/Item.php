@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ChamberOrchestra\MenuBundle\Menu;
 
+use ChamberOrchestra\MenuBundle\Exception\LogicException;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 
@@ -22,6 +23,8 @@ class Item implements \Countable, \IteratorAggregate
     /** @var ArrayCollection<int, Item> */
     private ArrayCollection $children;
     private bool $section;
+    /** @var list<list<string|int>> paths of Closure options dropped by serialization and not yet restored */
+    private array $pendingClosures = [];
     /** @var array<string, mixed> */
     private array $options = [
         'uri' => null,
@@ -162,16 +165,75 @@ class Item implements \Countable, \IteratorAggregate
         return \is_int($badge) ? $badge : null;
     }
 
+    public function hasPendingClosures(): bool
+    {
+        return [] !== $this->pendingClosures;
+    }
+
+    /**
+     * Restores Closure options dropped by serialization from a freshly built equivalent item.
+     */
+    public function restoreClosures(self $fresh): void
+    {
+        foreach ($this->pendingClosures as $path) {
+            $value = $fresh->options;
+            foreach ($path as $segment) {
+                if (!\is_array($value) || !\array_key_exists($segment, $value)) {
+                    throw new LogicException(\sprintf('Cached item "%s" lost runtime option "%s" which the rebuilt navigation does not provide; invalidate the navigation cache.', $this->name, \implode('.', $path)));
+                }
+                $value = $value[$segment];
+            }
+
+            $target = &$this->options;
+            foreach ($path as $segment) {
+                /** @var array<mixed> $target */
+                $target = &$target[$segment];
+            }
+            $target = $value;
+            unset($target);
+        }
+        $this->pendingClosures = [];
+    }
+
+    /**
+     * Closures cannot be serialized: they are stripped here and their paths recorded,
+     * so the cache holds only the static tree and runtime options are restored on a hit.
+     *
+     * @param array<mixed>           $options
+     * @param list<list<string|int>> $paths
+     * @param list<string|int>       $prefix
+     *
+     * @return array<mixed>
+     */
+    private static function stripClosures(array $options, array &$paths, array $prefix = []): array
+    {
+        foreach ($options as $key => $value) {
+            if ($value instanceof \Closure) {
+                $paths[] = [...$prefix, $key];
+                $options[$key] = null; // placeholder keeps key order
+            } elseif (\is_array($value)) {
+                $options[$key] = self::stripClosures($value, $paths, [...$prefix, $key]);
+            }
+        }
+
+        return $options;
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function __serialize(): array
     {
+        $paths = $this->pendingClosures;
+        /** @var array<string, mixed> $options */
+        $options = self::stripClosures($this->options, $paths);
+
         return [
             'name' => $this->name,
             'children' => $this->children->toArray(),
-            'options' => $this->options,
+            'options' => $options,
             'section' => $this->section,
+            'closures' => $paths,
         ];
     }
 
@@ -192,5 +254,8 @@ class Item implements \Countable, \IteratorAggregate
         /** @var bool $section */
         $section = $data['section'];
         $this->section = $section;
+        /** @var list<list<string|int>> $closures */
+        $closures = $data['closures'] ?? [];
+        $this->pendingClosures = $closures;
     }
 }
