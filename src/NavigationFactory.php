@@ -138,16 +138,20 @@ class NavigationFactory implements ResetInterface
             $cached->restoreClosures($fresh);
         }
 
+        // Siblings may share a name: match by name plus occurrence number.
         $freshChildren = [];
+        $seen = [];
         foreach ($fresh as $child) {
-            $freshChildren[$child->getName()] ??= $child;
+            $freshChildren[$child->getName()][] = $child;
         }
 
         foreach ($cached as $child) {
-            if (!isset($freshChildren[$child->getName()])) {
-                throw new LogicException(\sprintf('Cached item "%s" is missing in the rebuilt navigation; invalidate the navigation cache.', $child->getName()));
+            $name = $child->getName();
+            $index = $seen[$name] = ($seen[$name] ?? -1) + 1;
+            if (!isset($freshChildren[$name][$index])) {
+                throw new LogicException(\sprintf('Cached item "%s" (occurrence %d) is missing in the rebuilt navigation; invalidate the navigation cache.', $name, $index + 1));
             }
-            $this->restoreClosures($child, $freshChildren[$child->getName()]);
+            $this->restoreClosures($child, $freshChildren[$name][$index]);
         }
     }
 
@@ -169,20 +173,11 @@ class NavigationFactory implements ResetInterface
 
     private function createCacheKey(NavigationInterface $nav): string
     {
-        /** @var string $namespace */
-        $namespace = $this->options['namespace'];
-
-        return $this->sanitizeCacheKeyPart($namespace)
-               .$this->sanitizeCacheKeyPart($nav::class)
-               .$this->sanitizeCacheKeyPart($nav->getCacheKey());
-    }
-
-    private function sanitizeCacheKeyPart(string $cacheKeyPart): string
-    {
-        return \str_replace(
-            ['.', '\\', '/', '{', '}', '(', ')', '@', ':', ' ', '$'],
-            ['_', '.', '.', '-', '-', '-', '-', '-', '-', '-', '-'],
-            $cacheKeyPart,
-        );
+        // Structured tuple, hashed: no lossy character replacement, so distinct keys never collide.
+        // The "v2" prefix leaves entries written under the old sanitized scheme unreachable.
+        return 'v2.'.\hash('xxh128', \json_encode(
+            [$this->options['namespace'], $nav::class, $nav->getCacheKey()],
+            \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE,
+        ));
     }
 }

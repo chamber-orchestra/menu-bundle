@@ -148,6 +148,41 @@ final class CachedNavigationFactoryTest extends TestCase
         self::assertSame('b', $factory->create($b, [])->getFirstChild()->getName(), 'Works after reset');
     }
 
+    #[Test]
+    public function cacheKeysDifferingOnlyByPunctuationAreIndependent(): void
+    {
+        $a = new ClosureNavigation(static fn (MenuBuilder $b) => $b->add('a'), 'score@1', 60);
+        $b = new ClosureNavigation(static fn (MenuBuilder $b) => $b->add('b'), 'score:1', 60);
+
+        $factory = $this->makeFactory($this->cache);
+        self::assertSame('a', $factory->create($a, [])->getFirstChild()->getName());
+        self::assertSame('b', $factory->create($b, [])->getFirstChild()->getName());
+
+        $other = $this->makeFactory($this->cache);
+        self::assertSame('b', $other->create($b, [])->getFirstChild()->getName());
+        self::assertSame('a', $other->create($a, [])->getFirstChild()->getName());
+    }
+
+    #[Test]
+    public function duplicateSiblingNamesKeepTheirOwnClosuresAfterCacheHit(): void
+    {
+        $nav = new ClosureNavigation(static function (MenuBuilder $b): void {
+            $b->add('dup', ['badge' => static fn (): int => 11, 'visible' => static fn (): bool => true]);
+            $b->add('dup', ['badge' => static fn (): int => 22, 'visible' => static fn (): bool => false]);
+        }, 'dups', 60);
+
+        $this->makeFactory($this->cache)->create($nav, []);
+        $factory = $this->makeFactory($this->cache);
+        $factory->addRuntimeExtensions([new \ChamberOrchestra\MenuBundle\Factory\Extension\BadgeExtension()]);
+        $root = $factory->create($nav, []);
+
+        $badges = [];
+        foreach ($root as $child) {
+            $badges[] = $child->getBadge();
+        }
+        self::assertSame([11, 22], $badges);
+    }
+
     private function makeNav(): AbstractCachedNavigation
     {
         return new class extends AbstractCachedNavigation {
