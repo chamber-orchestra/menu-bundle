@@ -188,7 +188,7 @@ AbstractNavigation                     (base: 0 TTL, no tags)
 
 All navigations are deduped within the same request via `NavigationFactory`. When a PSR-6 `CacheInterface` (tag-aware) is wired in, `AbstractCachedNavigation` stores the tree across requests. Without one, an in-memory `ArrayAdapter` is used automatically.
 
-Dynamic data (badges, counters) does not require sacrificing the cache — use runtime extensions instead.
+Dynamic data (badges, counters) does not require sacrificing the cache — use runtime extensions instead. On a cache hit, closure options are restored by calling `build()` again; for an expensive `build()` implement `RuntimeCallbacksInterface::buildCallbacks()`, which adds the same item names/order with the closures but skips the expensive work.
 
 ```php
 <?php
@@ -252,7 +252,7 @@ $nav = new ClosureNavigation(
 
 Each cached `ClosureNavigation` **must** have a unique `cacheKey` — without one, all instances share the same key and overwrite each other.
 
-The cache namespace prefix defaults to `$NAVIGATION$` and can be changed via bundle configuration. Cache keys are a hashed `v2.` tuple of namespace, navigation class and `getCacheKey()`; entries written by earlier versions are ignored (clear the navigation cache on upgrade to free them).
+The cache namespace prefix defaults to `$NAVIGATION$` and can be changed via bundle configuration. Cache keys are a hashed (binary-safe) `v3.` tuple of namespace, navigation class and `getCacheKey()`; entries written by earlier versions are ignored (clear the navigation cache on upgrade to free them).
 
 ---
 

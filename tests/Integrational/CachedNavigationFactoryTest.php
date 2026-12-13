@@ -11,10 +11,12 @@ declare(strict_types=1);
 
 namespace Tests\Integrational;
 
+use ChamberOrchestra\MenuBundle\Factory\Extension\BadgeExtension;
 use ChamberOrchestra\MenuBundle\Factory\Factory;
 use ChamberOrchestra\MenuBundle\Menu\MenuBuilder;
 use ChamberOrchestra\MenuBundle\Navigation\AbstractCachedNavigation;
 use ChamberOrchestra\MenuBundle\Navigation\ClosureNavigation;
+use ChamberOrchestra\MenuBundle\Navigation\RuntimeCallbacksInterface;
 use ChamberOrchestra\MenuBundle\NavigationFactory;
 use ChamberOrchestra\MenuBundle\Registry\NavigationRegistry;
 use PHPUnit\Framework\Attributes\Test;
@@ -173,9 +175,58 @@ final class CachedNavigationFactoryTest extends TestCase
 
         $this->makeFactory($this->cache)->create($nav, []);
         $factory = $this->makeFactory($this->cache);
-        $factory->addRuntimeExtensions([new \ChamberOrchestra\MenuBundle\Factory\Extension\BadgeExtension()]);
+        $factory->addRuntimeExtensions([new BadgeExtension()]);
         $root = $factory->create($nav, []);
 
+        $badges = [];
+        foreach ($root as $child) {
+            $badges[] = $child->getBadge();
+        }
+        self::assertSame([11, 22], $badges);
+    }
+
+    #[Test]
+    public function cacheKeysDifferingByInvalidUtf8BytesAreIndependent(): void
+    {
+        $a = new ClosureNavigation(static fn (MenuBuilder $b) => $b->add('a'), "k\xFF", 60);
+        $b = new ClosureNavigation(static fn (MenuBuilder $b) => $b->add('b'), "k\xFE", 60);
+
+        $factory = $this->makeFactory($this->cache);
+        self::assertSame('a', $factory->create($a, [])->getFirstChild()->getName());
+        self::assertSame('b', $factory->create($b, [])->getFirstChild()->getName());
+        self::assertSame('a', $this->makeFactory($this->cache)->create($a, [])->getFirstChild()->getName());
+    }
+
+    #[Test]
+    public function cacheHitWithClosuresUsesCheapCallbacksInsteadOfFullBuild(): void
+    {
+        $nav = new class extends AbstractCachedNavigation implements RuntimeCallbacksInterface {
+            public int $builds = 0;
+            public int $callbackBuilds = 0;
+
+            public function build(MenuBuilder $builder, array $options = []): void
+            {
+                ++$this->builds; // stands for DB queries
+                $this->buildCallbacks($builder);
+            }
+
+            public function buildCallbacks(MenuBuilder $builder, array $options = []): void
+            {
+                ++$this->callbackBuilds;
+                $builder->add('dup', ['badge' => static fn (): int => 11]);
+                $builder->add('dup', ['badge' => static fn (): int => 22]);
+            }
+        };
+
+        $this->makeFactory($this->cache)->create($nav, []);
+        $factory = $this->makeFactory($this->cache);
+        $factory->addRuntimeExtensions([new BadgeExtension()]);
+        $factory->create($nav, []);
+        $factory->reset();
+        $root = $factory->create($nav, []);
+
+        self::assertSame(1, $nav->builds, 'Cache hits must not run the expensive build()');
+        self::assertSame(3, $nav->callbackBuilds, '1 inside build() on the miss + 1 per hit (hit, hit after reset)');
         $badges = [];
         foreach ($root as $child) {
             $badges[] = $child->getBadge();

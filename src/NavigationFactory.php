@@ -17,6 +17,7 @@ use ChamberOrchestra\MenuBundle\Factory\Factory;
 use ChamberOrchestra\MenuBundle\Menu\Item;
 use ChamberOrchestra\MenuBundle\Menu\MenuBuilder;
 use ChamberOrchestra\MenuBundle\Navigation\NavigationInterface;
+use ChamberOrchestra\MenuBundle\Navigation\RuntimeCallbacksInterface;
 use ChamberOrchestra\MenuBundle\Registry\NavigationRegistry;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
@@ -93,7 +94,7 @@ class NavigationFactory implements ResetInterface
         if (!$miss && $this->hasPendingClosures($cached)) {
             // Closures are not serializable: take them from a fresh build, the static tree stays cached.
             $builder = $this->createNewBuilder();
-            $nav->build($builder, $options);
+            $nav instanceof RuntimeCallbacksInterface ? $nav->buildCallbacks($builder, $options) : $nav->build($builder, $options);
             $this->restoreClosures($cached, $builder->build());
         }
 
@@ -173,11 +174,10 @@ class NavigationFactory implements ResetInterface
 
     private function createCacheKey(NavigationInterface $nav): string
     {
-        // Structured tuple, hashed: no lossy character replacement, so distinct keys never collide.
-        // The "v2" prefix leaves entries written under the old sanitized scheme unreachable.
-        return 'v2.'.\hash('xxh128', \json_encode(
+        // Structured tuple, hashed: serialize() is lossless for arbitrary bytes, so distinct keys never collide.
+        // The "v3." prefix leaves entries written under the old lossy schemes unreachable.
+        return 'v3.'.\hash('xxh128', \serialize(
             [$this->options['namespace'], $nav::class, $nav->getCacheKey()],
-            \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE,
         ));
     }
 }
