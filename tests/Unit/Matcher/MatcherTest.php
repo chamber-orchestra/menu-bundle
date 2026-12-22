@@ -27,6 +27,35 @@ final class MatcherTest extends TestCase
     }
 
     #[Test]
+    public function aLeafCanGainChildrenWhileItsVoteIsBeingEvaluated(): void
+    {
+        $branch = new Item('branch');
+        $root = new Item('root')->add($branch);
+        $voter = $this->createStub(VoterInterface::class);
+        $voter->method('matchItem')->willReturnCallback(static function (Item $item) use ($branch): bool {
+            if ($item === $branch) {
+                $branch->add(new Item('new'));
+            }
+
+            return 'new' === $item->getName();
+        });
+        $this->matcher->addVoters([$voter]);
+        self::assertTrue($this->matcher->isAncestor($root));
+    }
+
+    #[Test]
+    public function customMatchersStillObserveRecursionIntoLeaves(): void
+    {
+        $matcher = new class extends Matcher {
+            public function isAncestor(Item $item, ?int $depth = null): bool
+            {
+                return 'leaf' === $item->getName() || parent::isAncestor($item, $depth);
+            }
+        };
+        self::assertTrue($matcher->isAncestor(new Item('root')->add(new Item('leaf'))));
+    }
+
+    #[Test]
     public function depthLimitSkipsGrandchildrenAndChecksFollowingSiblings(): void
     {
         $root = new Item('root');

@@ -64,6 +64,9 @@ class Matcher implements ResetInterface
         $childDepth = null === $depth ? null : $depth - 1;
         // Native items use ArrayCollection. Subclasses can supply a custom iteration order.
         $children = Item::class === $item::class ? $item->getChildren()->toArray() : $item->getChildren();
+        if (null === $depth && self::class === $this::class) {
+            return $this->hasCurrentBelow($children);
+        }
         if (0 === $childDepth && self::class === $this::class) {
             foreach ($children as $child) {
                 if ($this->isCurrent($child)) {
@@ -76,6 +79,27 @@ class Matcher implements ResetInterface
 
         foreach ($children as $child) {
             if ($this->isCurrent($child) || $this->isAncestor($child, $childDepth)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param iterable<int, Item> $children
+     */
+    private function hasCurrentBelow(iterable $children): bool
+    {
+        foreach ($children as $child) {
+            if ($this->isCurrent($child)) {
+                return true;
+            }
+
+            // The vote can change the tree. Read children once, after the vote,
+            // and avoid another recursive frame for native leaves.
+            $nested = Item::class === $child::class ? $child->getChildren()->toArray() : $child->getChildren();
+            if ([] !== $nested && $this->hasCurrentBelow($nested)) {
                 return true;
             }
         }
