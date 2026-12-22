@@ -53,11 +53,12 @@ class Helper
     {
         $root = $this->factory->create($menu, []);
 
-        return $this->findCurrentPath($root);
+        // Append parents on the way back up, without copying a growing path at each level.
+        return \array_reverse($this->findCurrentPath($root));
     }
 
     /**
-     * @return list<Item>
+     * @return list<Item> matched item first, then its parents
      */
     private function findCurrentPath(Item $item): array
     {
@@ -70,7 +71,9 @@ class Helper
 
             $path = $this->findCurrentPath($child);
             if ([] !== $path) {
-                return [$child, ...$path];
+                $path[] = $child;
+
+                return $path;
             }
         }
 

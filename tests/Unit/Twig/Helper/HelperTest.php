@@ -30,6 +30,24 @@ final class HelperTest extends TestCase
     }
 
     #[Test]
+    public function breadcrumbsDiscardDeadBranchesAndReturnDeepMatchesInRootOrder(): void
+    {
+        $root = $parent = new Item('root');
+        $expected = [];
+        for ($i = 0; $i < 96; ++$i) {
+            $parent->add(new Item('other'));
+            $expected[] = $child = new Item('step');
+            $parent->add($child);
+            $parent = $child;
+        }
+        $voter = $this->createStub(VoterInterface::class);
+        $voter->method('matchItem')->willReturnCallback(static fn (Item $item): bool => $item === $child);
+        $this->matcher->addVoters([$voter]);
+
+        self::assertSame($expected, $this->createHelper($root)->breadcrumbs('main'));
+    }
+
+    #[Test]
     public function breadcrumbsReturnsEmptyWhenNoCurrentItem(): void
     {
         $root = new Item('root');
