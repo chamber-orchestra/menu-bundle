@@ -94,10 +94,7 @@ class Item implements \Countable, \IteratorAggregate
     public function add(self $item, bool $prepend = false): self
     {
         if (true === $prepend) {
-            /** @var list<Item> $collection */
-            $collection = $this->children->toArray();
-            \array_unshift($collection, $item);
-            $this->children = new ArrayCollection($collection);
+            $this->children = new ArrayCollection([$item, ...$this->children->toArray()]);
 
             return $this;
         }
@@ -184,6 +181,11 @@ class Item implements \Countable, \IteratorAggregate
     public function restoreClosures(self $fresh): void
     {
         foreach ($this->pendingClosures as $path) {
+            if (1 === \count($path) && \array_key_exists($path[0], $fresh->options)) {
+                $this->options[$path[0]] = $fresh->options[$path[0]];
+                continue;
+            }
+
             $value = $fresh->options;
             foreach ($path as $segment) {
                 if (!\is_array($value) || !\array_key_exists($segment, $value)) {

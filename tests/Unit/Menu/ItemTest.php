@@ -19,6 +19,34 @@ use PHPUnit\Framework\TestCase;
 final class ItemTest extends TestCase
 {
     #[Test]
+    public function prependReindexesSparseKeysAndLeavesTheOldCollectionAlone(): void
+    {
+        $item = new Item('root');
+        $original = $item->getChildren();
+        $original->set(15, $last = new Item('last'));
+        $item->add($first = new Item('first'), prepend: true);
+        self::assertSame([$first, $last], $item->getChildren()->toArray());
+        self::assertSame([15 => $last], $original->toArray());
+    }
+
+    #[Test]
+    public function cachedCallbacksRestoreSingleAndNestedPathsIncludingExplicitNull(): void
+    {
+        $item = new Item('entry', [
+            'badge' => static fn (): int => 2,
+            'extras' => ['tree' => [3 => static fn (): int => 8]],
+            'tail' => static fn (): int => 4,
+        ]);
+        $cached = \unserialize(\serialize($item));
+        self::assertSame([['badge'], ['extras', 'tree', 3], ['tail']], $cached->__serialize()['closures']);
+        $cached->restoreClosures(new Item('entry', ['badge' => null, 'extras' => ['tree' => [3 => 7]], 'tail' => 4]));
+        self::assertNull($cached->getOption('badge', 'absent'));
+        self::assertSame([3 => 7], $cached->getExtra('tree'));
+        self::assertSame(4, $cached->getOption('tail'));
+        self::assertFalse($cached->hasPendingClosures());
+    }
+
+    #[Test]
     public function constructorSnapshotsReferencedAttributeArrays(): void
     {
         $attributes = ['class' => 'initial'];
