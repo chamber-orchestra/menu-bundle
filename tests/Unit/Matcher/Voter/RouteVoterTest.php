@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Contracts\Service\ResetInterface;
 
 final class RouteVoterTest extends TestCase
 {
@@ -28,6 +29,27 @@ final class RouteVoterTest extends TestCase
     {
         $this->stack = new RequestStack();
         $this->voter = new RouteVoter($this->stack);
+    }
+
+    #[Test]
+    public function workerResetReleasesRequestAndRouteParameters(): void
+    {
+        $parameter = new \stdClass();
+        $request = $this->makeRequest('app_home', ['_route_params' => ['entity' => $parameter]]);
+        $requestRef = \WeakReference::create($request);
+        $parameterRef = \WeakReference::create($parameter);
+        $this->stack->push($request);
+        $item = new Item('home', ['routes' => ['app_home']]);
+        self::assertTrue($this->voter->matchItem($item));
+        $this->stack->pop();
+        unset($request, $parameter);
+
+        self::assertInstanceOf(ResetInterface::class, $this->voter);
+        $this->voter->reset();
+        self::assertNull($requestRef->get());
+        self::assertNull($parameterRef->get());
+        $this->stack->push($this->makeRequest('app_other'));
+        self::assertNull($this->voter->matchItem($item));
     }
 
     #[Test]

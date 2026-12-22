@@ -15,8 +15,9 @@ use ChamberOrchestra\MenuBundle\Exception\InvalidArgumentException;
 use ChamberOrchestra\MenuBundle\Menu\Item;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Contracts\Service\ResetInterface;
 
-class RouteVoter implements VoterInterface
+class RouteVoter implements VoterInterface, ResetInterface
 {
     private ?Request $lastRequest = null;
     private ?string $lastRoute = null;
@@ -25,6 +26,13 @@ class RouteVoter implements VoterInterface
 
     public function __construct(private readonly RequestStack $stack)
     {
+    }
+
+    public function reset(): void
+    {
+        $this->lastRequest = null;
+        $this->lastRoute = null;
+        $this->lastRouteParams = [];
     }
 
     public function matchItem(Item $item): ?bool
