@@ -27,6 +27,23 @@ final class MatcherTest extends TestCase
     }
 
     #[Test]
+    public function depthLimitSkipsGrandchildrenAndChecksFollowingSiblings(): void
+    {
+        $root = new Item('root');
+        $branch = new Item('branch');
+        $branch->add(new Item('deep'));
+        $root->add($branch);
+        $voter = $this->createStub(VoterInterface::class);
+        $voter->method('matchItem')->willReturnCallback(static fn (Item $item): bool => 'branch' !== $item->getName());
+        $this->matcher->addVoters([$voter]);
+
+        self::assertFalse($this->matcher->isAncestor($root, 1));
+        self::assertTrue($this->matcher->isAncestor($root, 2));
+        $root->add(new Item('later'));
+        self::assertTrue($this->matcher->isAncestor($root, 1));
+    }
+
+    #[Test]
     public function cachedFalseRemainsDistinctFromAnUnseenItemUntilReset(): void
     {
         $voter = $this->createMock(VoterInterface::class);
