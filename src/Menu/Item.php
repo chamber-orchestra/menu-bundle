@@ -37,9 +37,11 @@ class Item implements \Countable, \IteratorAggregate
     public function __construct(private string $name, array $options = [], bool $section = false)
     {
         $this->children = new ArrayCollection();
-        /** @var array<string, mixed> $merged */
-        $merged = \array_replace_recursive($this->options, $options);
-        $this->options = $merged;
+        if ([] !== $options) {
+            /** @var array<string, mixed> $merged */
+            $merged = \array_replace_recursive($this->options, $options);
+            $this->options = $merged;
+        }
         $this->section = $section;
     }
 

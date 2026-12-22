@@ -19,6 +19,25 @@ use PHPUnit\Framework\TestCase;
 final class ItemTest extends TestCase
 {
     #[Test]
+    public function constructorSnapshotsReferencedAttributeArrays(): void
+    {
+        $attributes = ['class' => 'initial'];
+        $item = new Item('link', ['attributes' => &$attributes]);
+        $attributes['class'] = 'changed';
+        self::assertSame(['class' => 'initial'], $item->getOption('attributes'));
+    }
+
+    #[Test]
+    public function sparseAttributesAndExplicitNullOverrideDefaults(): void
+    {
+        $attributes = [5 => 'active', 'data' => ['id' => 42]];
+        $item = new Item('entry', ['attributes' => $attributes, 'uri' => null]);
+        self::assertSame($attributes, $item->getOption('attributes'));
+        self::assertNull($item->getOption('uri', 'missing'));
+        self::assertSame([], new Item('root')->getOption('attributes'));
+    }
+
+    #[Test]
     public function repeatedExtraWritesPreserveCallerOptionsAndSnapshots(): void
     {
         $options = ['extras' => ['badge' => 2, 'visible' => false]];
