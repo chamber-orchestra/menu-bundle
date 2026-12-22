@@ -77,7 +77,7 @@ Navigation services are auto-tagged `chamber_orchestra_menu.navigation` and reso
 
 ### Matching (`src/Matcher/`)
 
-- `Matcher` — voter-based; `isCurrent(item)` / `isAncestor(item, depth?)`; results cached in `SplObjectStorage`
+- `Matcher` — voter-based; `isCurrent(item)` / `isAncestor(item, depth?)`; results cached in a `WeakMap`
 - `RouteVoter` — matches `_route` against item's `routes` option; route values are treated as regex patterns; optionally checks `_route_params`
 
 The built-in `RouteVoter` handles route-based matching.
@@ -108,6 +108,18 @@ Implementing these interfaces is enough — no manual service config needed:
 ### Service Configuration
 
 Services are autowired and autoconfigured via `src/Resources/config/services.php`. Directories excluded from autowiring: `DependencyInjection`, `Resources`, `Exception`, `Navigation`.
+
+## Matching and cache restoration
+
+- In `src/Matcher/Matcher.php`, cache both true and false votes by item identity. Keep the first decisive vote and respect finite depth and subclass overrides when optimizing ancestor searches.
+- Keep `RouteVoter::reset()` responsible for releasing the previous request, route and parameters. Exercise two different requests in the same worker and verify discarded menu items can be collected.
+- Restore callbacks by sibling name and occurrence. Test reordering, repeated names, nested options, no callbacks and a warm cache. Dynamic badges and counters belong in runtime extensions.
+
+```sh
+vendor/bin/phpunit --filter 'MatcherTest|RouteVoterTest|AccessorTest|CachedNavigationFactoryTest|AbstractCachedNavigationTest'
+```
+
+Use the [large-menu cases](README.md#large-menus-and-long-running-workers) to check both unique and repeated names. Report matching CPU and restoration memory separately.
 
 ## Code Style
 

@@ -260,6 +260,24 @@ The cache namespace prefix defaults to `$NAVIGATION$` and can be changed via bun
 
 ---
 
+## Large menus and long-running workers
+
+Use stable, unique sibling names where possible. When a cached tree needs
+fresh callbacks, the bundle can match unique siblings directly even after
+reordering. Repeated names are matched by occurrence, so keep their relative
+order stable.
+
+On PHP 8.6.0 on macOS ARM64, restoring callbacks for 300 uniquely named
+siblings used 52,984 bytes of extra peak PHP memory, down from 117,784 bytes.
+With just six names repeated 50 times each, memory rose from 8,768 to 9,144
+bytes. Across 40 separate unbounded ancestor searches, skipping empty
+branches reduced median CPU time by 14.3%. These measurements cover tree
+operations and exclude Twig rendering.
+
+The matcher and access checker use weak item keys. Keep Symfony service
+resets enabled in long-running workers so each request gets fresh access
+decisions, route parameters and navigation state.
+
 ## Route Matching
 
 `RouteVoter` reads `_route` from the current request and compares it against each item's `routes` array. Route values are **treated as regex patterns**, so you can highlight an entire section:
