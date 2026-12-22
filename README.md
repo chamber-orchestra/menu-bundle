@@ -186,7 +186,7 @@ AbstractNavigation                     (base: 0 TTL, no tags)
 | `AbstractNavigation` | 0 | none | Base class, no caching across requests |
 | `ClosureNavigation` | 0 (configurable) | none | Quick one-off menus; optionally cacheable |
 
-All navigations are deduped within the same request via `NavigationFactory`. When a PSR-6 `CacheInterface` (tag-aware) is wired in, `AbstractCachedNavigation` stores the tree across requests. Without one, an in-memory `ArrayAdapter` is used automatically.
+Cacheable navigations with the same build context are deduped within the same request via `NavigationFactory`. When a PSR-6 `CacheInterface` (tag-aware) is wired in, `AbstractCachedNavigation` stores the tree across requests. Without one, an in-memory `ArrayAdapter` is used automatically.
 
 If Symfony reports a failed cache save, the factory still serves the built menu. When a PSR logger is available, it emits at most one warning per minute per factory instance. The warning contains no cache keys, options or menu data.
 
@@ -256,7 +256,9 @@ $nav = new ClosureNavigation(
 
 Each cached `ClosureNavigation` **must** have a unique `cacheKey` — without one, all instances share the same key and overwrite each other.
 
-The cache namespace prefix defaults to `$NAVIGATION$` and can be changed via bundle configuration. Cache keys are a hashed (binary-safe) `v3.` tuple of namespace, navigation class and `getCacheKey()`; entries written by earlier versions are ignored (clear the navigation cache on upgrade to free them).
+The cache namespace defaults to `$NAVIGATION$`. Both the request cache and the shared cache use a binary-safe `v4.` hash of the namespace, navigation class, `getCacheKey()` and the build options passed to `NavigationFactory::create()`. Old entries are ignored. Build options may include strings, integers, booleans, null and lists of strings or integers. Order matters. Other values, including objects and callbacks, bypass both caches.
+
+Pass only bounded, trusted build options such as section, locale and role names. Do not use unfiltered request data as options. If your builder reads a tenant, locale or permissions from services, include those dimensions in `getCacheKey()` or disable caching. Twig rendering options are separate from build options. Enforce permissions in the application independently of menu visibility.
 
 ---
 

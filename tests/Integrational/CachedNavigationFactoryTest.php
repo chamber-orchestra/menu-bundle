@@ -44,6 +44,47 @@ final class CachedNavigationFactoryTest extends TestCase
     }
 
     #[Test]
+    public function buildContextSeparatesLocalAndSharedCacheEntries(): void
+    {
+        $calls = 0;
+        $nav = new ClosureNavigation(static function (MenuBuilder $builder, array $options) use (&$calls): void {
+            ++$calls;
+            $builder->add($options['section'].'-'.$options['locale'].'-'.\implode(',', $options['roles']));
+        }, 'main', 60);
+        $factory = $this->makeFactory($this->cache);
+        $contexts = [
+            ['section' => 'sales', 'locale' => 'en', 'roles' => ['admin']],
+            ['section' => 'help', 'locale' => 'en', 'roles' => ['admin']],
+            ['section' => 'sales', 'locale' => 'fr', 'roles' => ['admin']],
+            ['section' => 'sales', 'locale' => 'en', 'roles' => ['reader', 'guest']],
+        ];
+        $expected = ['sales-en-admin', 'help-en-admin', 'sales-fr-admin', 'sales-en-reader,guest'];
+        foreach ($contexts as $index => $context) {
+            $item = $factory->create($nav, $context);
+            self::assertSame($expected[$index], $item->getFirstChild()->getName());
+            self::assertSame($item, $factory->create($nav, $context));
+        }
+        $factory->reset();
+        foreach (\array_reverse($contexts, true) as $index => $context) {
+            self::assertSame($expected[$index], $factory->create($nav, $context)->getFirstChild()->getName());
+        }
+        self::assertSame(4, $calls);
+    }
+
+    #[Test]
+    public function dynamicBuildOptionsAreNeverSerializedOrShared(): void
+    {
+        $nav = new ClosureNavigation(static function (MenuBuilder $builder, array $options): void {
+            $builder->add($options['label']());
+        }, 'dynamic', 60);
+        $factory = $this->makeFactory($this->cache);
+        foreach (['private', 'public'] as $label) {
+            $item = $factory->create($nav, ['label' => static fn (): string => $label]);
+            self::assertSame($label, $item->getFirstChild()->getName());
+        }
+    }
+
+    #[Test]
     public function failedWritesReturnTheTreeAndWarnOnceEvenAcrossResets(): void
     {
         $cache = new class(new ArrayAdapter()) extends TagAwareAdapter {

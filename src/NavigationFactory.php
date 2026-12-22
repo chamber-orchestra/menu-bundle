@@ -64,7 +64,7 @@ class NavigationFactory implements ResetInterface
             $nav = $this->registry->get($nav);
         }
 
-        if (!$nav->isCacheable()) {
+        if (!$nav->isCacheable() || ([] !== $options && !self::canCacheOptions($options))) {
             $builder = $this->createNewBuilder();
             $nav->build($builder, $options);
             $built = $builder->build();
@@ -73,7 +73,7 @@ class NavigationFactory implements ResetInterface
             return $built;
         }
 
-        $key = $this->createCacheKey($nav);
+        $key = $this->createCacheKey($nav, $options);
 
         if (isset($this->built[$key])) {
             return $this->built[$key];
@@ -222,12 +222,37 @@ class NavigationFactory implements ResetInterface
         return new MenuBuilder($this->factory);
     }
 
-    private function createCacheKey(NavigationInterface $nav): string
+    /**
+     * Only flat context values and lists such as role names have predictable
+     * cache identities. Never invoke serialization hooks on caller objects.
+     *
+     * @param array<string, mixed> $options
+     */
+    private static function canCacheOptions(array $options): bool
     {
-        // Structured tuple, hashed: serialize() is lossless for arbitrary bytes, so distinct keys never collide.
-        // The "v3." prefix leaves entries written under the old lossy schemes unreachable.
-        return 'v3.'.\hash('xxh128', \serialize(
-            [$this->options['namespace'], $nav::class, $nav->getCacheKey()],
+        foreach ($options as $value) {
+            if (null === $value || \is_string($value) || \is_int($value) || \is_bool($value)) {
+                continue;
+            }
+            if (!\is_array($value) || !\array_is_list($value)) {
+                return false;
+            }
+            foreach ($value as $entry) {
+                if (!\is_string($entry) && !\is_int($entry)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /** @param array<string, mixed> $options */
+    private function createCacheKey(NavigationInterface $nav, array $options): string
+    {
+        // Old entries can contain a tree built with a different options array.
+        return 'v4.'.\hash('xxh128', \serialize(
+            [$this->options['namespace'], $nav::class, $nav->getCacheKey(), $options],
         ));
     }
 }
