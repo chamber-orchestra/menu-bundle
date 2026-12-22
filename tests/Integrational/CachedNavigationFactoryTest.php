@@ -203,6 +203,27 @@ final class CachedNavigationFactoryTest extends TestCase
     }
 
     #[Test]
+    public function reorderedSiblingsKeepCallbacksByNameAndOccurrence(): void
+    {
+        $rows = [['dup', 1], ['0', 2], ['dup', 3], ['00', 4], ['dup', 5]];
+        $nav = new ClosureNavigation(static function (MenuBuilder $builder) use (&$rows): void {
+            foreach ($rows as [$name, $badge]) {
+                $builder->add($name, ['badge' => static fn (): int => $badge]);
+            }
+        }, 'reordered', 60);
+
+        $this->makeFactory($this->cache)->create($nav, []);
+        $rows = [['00', 40], ['dup', 10], ['dup', 30], ['dup', 50], ['0', 20]];
+        $factory = $this->makeFactory($this->cache);
+        $factory->addRuntimeExtensions([new BadgeExtension()]);
+        $badges = [];
+        foreach ($factory->create($nav, []) as $item) {
+            $badges[] = $item->getBadge();
+        }
+        self::assertSame([10, 20, 30, 40, 50], $badges);
+    }
+
+    #[Test]
     public function duplicateSiblingNamesKeepTheirOwnClosuresAfterCacheHit(): void
     {
         $nav = new ClosureNavigation(static function (MenuBuilder $b): void {

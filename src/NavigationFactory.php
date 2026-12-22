@@ -178,19 +178,27 @@ class NavigationFactory implements ResetInterface
         }
 
         // Siblings may share a name: match by name plus occurrence number.
-        $freshChildren = [];
+        // Only allocate a list for names that occur more than once.
+        $first = [];
+        $duplicates = [];
         $seen = [];
         foreach (self::children($fresh) as $child) {
-            $freshChildren[$child->getName()][] = $child;
+            $name = $child->getName();
+            if (isset($first[$name])) {
+                $duplicates[$name][] = $child;
+            } else {
+                $first[$name] = $child;
+            }
         }
 
         foreach (self::children($cached) as $child) {
             $name = $child->getName();
             $index = $seen[$name] = ($seen[$name] ?? -1) + 1;
-            if (!isset($freshChildren[$name][$index])) {
+            $match = 0 === $index ? ($first[$name] ?? null) : ($duplicates[$name][$index - 1] ?? null);
+            if (null === $match) {
                 throw new LogicException(\sprintf('Cached item "%s" (occurrence %d) is missing in the rebuilt navigation; invalidate the navigation cache.', $name, $index + 1));
             }
-            $this->restoreClosures($child, $freshChildren[$name][$index]);
+            $this->restoreClosures($child, $match);
         }
     }
 
