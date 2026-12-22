@@ -62,7 +62,9 @@ class Matcher implements ResetInterface
         }
 
         $childDepth = null === $depth ? null : $depth - 1;
-        foreach ($item->getChildren() as $child) {
+        // Native items use ArrayCollection. Subclasses can supply a custom iteration order.
+        $children = Item::class === $item::class ? $item->getChildren()->toArray() : $item->getChildren();
+        foreach ($children as $child) {
             if ($this->isCurrent($child) || $this->isAncestor($child, $childDepth)) {
                 return true;
             }

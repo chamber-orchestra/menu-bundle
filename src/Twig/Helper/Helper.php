@@ -61,7 +61,9 @@ class Helper
      */
     private function findCurrentPath(Item $item): array
     {
-        foreach ($item->getChildren() as $child) {
+        // Native items use ArrayCollection. Subclasses can supply a custom iteration order.
+        $children = Item::class === $item::class ? $item->getChildren()->toArray() : $item->getChildren();
+        foreach ($children as $child) {
             if ($this->matcher->isCurrent($child)) {
                 return [$child];
             }

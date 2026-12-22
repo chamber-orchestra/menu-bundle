@@ -109,6 +109,29 @@ final class HelperTest extends TestCase
         self::assertSame('movement_iii', $path[2]->getName());
     }
 
+    #[Test]
+    public function matcherAndBreadcrumbsHonorCustomChildIterationAndTreeChanges(): void
+    {
+        $root = new class('root') extends Item {
+            public function getChildren(): \Doctrine\Common\Collections\Collection
+            {
+                return new class(parent::getChildren()->toArray()) extends \Doctrine\Common\Collections\ArrayCollection {
+                    public function getIterator(): \Traversable
+                    {
+                        return new \ArrayIterator(\array_reverse($this->toArray()));
+                    }
+                };
+            }
+        };
+        $helper = $this->createHelper($root);
+        $this->matcher->addVoters([$this->makeVoter(true)]);
+        self::assertFalse($this->matcher->isAncestor($root));
+        self::assertSame([], $helper->breadcrumbs('main'));
+        $root->add(new Item('one'))->add($last = new Item('two'));
+        self::assertTrue($this->matcher->isAncestor($root));
+        self::assertSame([$last], $helper->breadcrumbs('main'));
+    }
+
     private function createHelper(Item $root): Helper
     {
         $factory = $this->createStub(NavigationFactory::class);
