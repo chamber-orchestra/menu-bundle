@@ -153,6 +153,7 @@ Use the [large-menu cases](README.md#large-menus-and-long-running-workers) to ch
 
 - Requires PHP 8.5, Symfony 8.2 components (`config`, `dependency-injection`, `http-foundation`, `http-kernel`, `routing`, `security-core`), `symfony/cache-contracts`, `doctrine/collections`, `twig/twig`
 - Dev: PHPUnit 13, PHPStan, `php-cs-fixer`, `symfony/cache`
+- CI runs Twig 4 on PHP 8.5 and 8.6 and checks Twig 3 compatibility on PHP 8.5. Keep beta stability flags scoped to the Twig packages.
 - Main branch is `main`
 
 ## Testing Conventions

@@ -69,7 +69,7 @@
         "symfony/routing": "8.2.*",
         "symfony/security-core": "8.2.*",
         "symfony/translation-contracts": "^3.7",
-        "twig/twig": "^3.29 || ^4.0"
+        "twig/twig": "^3.29 || ^4.0@beta"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",

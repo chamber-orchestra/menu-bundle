@@ -44,7 +44,7 @@ A **Symfony 8** bundle for building navigation menus, sidebars, and breadcrumbs 
 | Symfony components including symfony/cache | `8.2.*` |
 | symfony/cache-contracts | `^3.8.1` |
 | symfony/translation-contracts | `^3.7` |
-| twig/twig | `^3.29 \|\| ^4.0` |
+| twig/twig | Twig 4 (beta) or stable Twig 3.29+. Development defaults to Twig 4. |
 
 ---
 
