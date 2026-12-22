@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace ChamberOrchestra\MenuBundle\Accessor;
 
 use ChamberOrchestra\MenuBundle\Menu\Item;
+use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Contracts\Service\ResetInterface;
@@ -44,7 +45,8 @@ class Accessor implements ResetInterface
      */
     public function hasAccessToChildren(Collection $items): bool
     {
-        foreach ($items as $item) {
+        // Custom collections may filter their iterator independently of toArray().
+        foreach (ArrayCollection::class === $items::class ? $items->toArray() : $items as $item) {
             if ($this->hasAccessToItem($item)) {
                 return true;
             }

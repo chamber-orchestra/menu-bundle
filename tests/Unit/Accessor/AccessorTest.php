@@ -32,6 +32,19 @@ final class AccessorTest extends TestCase
     }
 
     #[Test]
+    public function accessChecksRespectCollectionIterationFilters(): void
+    {
+        $children = new class([new Item('hidden')]) extends ArrayCollection {
+            public function getIterator(): \Traversable
+            {
+                return new \EmptyIterator();
+            }
+        };
+        self::assertFalse($this->accessor->hasAccessToChildren($children));
+        self::assertTrue($this->accessor->hasAccessToChildren(new ArrayCollection($children->toArray())));
+    }
+
+    #[Test]
     public function perItemCacheReleasesDiscardedItemsAndIsolatesEqualNames(): void
     {
         $this->authChecker->expects(self::once())->method('isGranted')->willReturn(false);
