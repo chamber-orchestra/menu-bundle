@@ -32,6 +32,20 @@ final class RouteVoterTest extends TestCase
     }
 
     #[Test]
+    public function repeatedPatternsRecheckParametersAndSubrequests(): void
+    {
+        $this->stack->push($this->makeRequest('app_home', ['_route_params' => ['id' => 2]]));
+        $one = new Item('one', ['routes' => [['route' => 'app_(home|edit)', 'route_params' => ['id' => 1]]]]);
+        $two = new Item('two', ['routes' => [['route' => 'app_(home|edit)', 'route_params' => ['id' => 2]]]]);
+        self::assertNull($this->voter->matchItem($one));
+        self::assertTrue($this->voter->matchItem($two));
+        $this->stack->push($this->makeRequest('app_list', ['_route_params' => ['id' => 2]]));
+        self::assertNull($this->voter->matchItem($two));
+        $this->stack->pop();
+        self::assertTrue($this->voter->matchItem($two));
+    }
+
+    #[Test]
     public function shorthandRegexFallsThroughToStrictParameterMatching(): void
     {
         $this->stack->push($this->makeRequest('admin_edit', ['_route_params' => ['id' => 5]]));

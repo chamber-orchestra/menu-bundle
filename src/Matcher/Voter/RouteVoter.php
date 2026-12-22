@@ -21,6 +21,7 @@ class RouteVoter implements VoterInterface, ResetInterface
 {
     private ?Request $lastRequest = null;
     private ?string $lastRoute = null;
+    private ?string $matchedPattern = null;
     /** @var array<string, mixed> */
     private array $lastRouteParams = [];
 
@@ -32,6 +33,7 @@ class RouteVoter implements VoterInterface, ResetInterface
     {
         $this->lastRequest = null;
         $this->lastRoute = null;
+        $this->matchedPattern = null;
         $this->lastRouteParams = [];
     }
 
@@ -44,6 +46,7 @@ class RouteVoter implements VoterInterface, ResetInterface
 
         if ($this->lastRequest !== $request) {
             $this->lastRequest = $request;
+            $this->matchedPattern = null;
             /** @var string|null $route */
             $route = $request->attributes->get('_route');
             $this->lastRoute = $route;
@@ -71,8 +74,21 @@ class RouteVoter implements VoterInterface, ResetInterface
                 throw new InvalidArgumentException('Routes extra items must be strings or arrays.');
             }
 
-            /** @var array<string, mixed> $testedRoute */
-            if ($this->isMatchingRoute($this->lastRoute, $this->lastRouteParams, $testedRoute)) {
+            /** @var array{route?: string, route_params?: array<string, mixed>} $testedRoute */
+            if (!isset($testedRoute['route'])) {
+                throw new InvalidArgumentException('Routes extra items must have a "route" or "pattern" key.');
+            }
+
+            /** @var string $pattern */
+            $pattern = $testedRoute['route'];
+            // A list of links can share one route with different parameters.
+            if ($pattern !== $this->matchedPattern) {
+                if (!\preg_match('/^'.$pattern.'$/', $this->lastRoute)) {
+                    continue;
+                }
+                $this->matchedPattern = $pattern;
+            }
+            if (!isset($testedRoute['route_params']) || $this->matchesParameters($testedRoute['route_params'])) {
                 return true;
             }
         }
@@ -80,33 +96,12 @@ class RouteVoter implements VoterInterface, ResetInterface
         return null;
     }
 
-    /**
-     * @param array<string, mixed> $routeParams
-     * @param array<string, mixed> $testedRoute
-     */
-    private function isMatchingRoute(string $route, array $routeParams, array $testedRoute): bool
+    /** @param array<string, mixed> $testedParams */
+    private function matchesParameters(array $testedParams): bool
     {
-        if (!isset($testedRoute['route'])) {
-            throw new InvalidArgumentException('Routes extra items must have a "route" or "pattern" key.');
-        }
-
-        /** @var string $routePattern */
-        $routePattern = $testedRoute['route'];
-        $pattern = '/^'.$routePattern.'$/';
-        if (!\preg_match($pattern, $route)) {
-            return false;
-        }
-
-        if (!isset($testedRoute['route_params'])) {
-            return true;
-        }
-
-        /** @var array<string, string> $testedParams */
-        $testedParams = $testedRoute['route_params'];
+        $routeParams = $this->lastRouteParams;
         foreach ($testedParams as $name => $value) {
-            /** @var string $paramValue */
-            $paramValue = $routeParams[$name] ?? null;
-            if (!isset($routeParams[$name]) || $paramValue !== $value) {
+            if (!isset($routeParams[$name]) || $routeParams[$name] !== $value) {
                 return false;
             }
         }

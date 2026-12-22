@@ -264,6 +264,8 @@ Pass only bounded, trusted build options such as section, locale and role names.
 
 ## Large menus and long-running workers
 
+Links to the same route can share a successful pattern match within one request. Each link still checks its own route parameters. Switching to a subrequest or resetting the worker clears the pattern.
+
 Use stable, unique sibling names where possible. When a cached tree needs
 fresh callbacks, the bundle can match unique siblings directly even after
 reordering. Repeated names are matched by occurrence, so keep their relative
