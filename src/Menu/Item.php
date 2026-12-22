@@ -215,7 +215,7 @@ class Item implements \Countable, \IteratorAggregate
      *
      * @return array<mixed>
      */
-    private static function stripClosures(array $options, array &$paths, array $prefix = []): array
+    private static function stripClosures(array $options, array &$paths, array &$prefix = []): array
     {
         foreach ($options as $key => $value) {
             if ($value instanceof \Closure) {
@@ -224,7 +224,11 @@ class Item implements \Countable, \IteratorAggregate
             } elseif (\is_array($value) && [] !== $value) {
                 // Keep static branches shared with the live item via copy-on-write.
                 $before = \count($paths);
-                $stripped = self::stripClosures($value, $paths, [...$prefix, $key]);
+                // Keep one stack while walking static branches. Snapshot it only
+                // when a closure actually needs its path recorded.
+                $prefix[] = $key;
+                $stripped = self::stripClosures($value, $paths, $prefix);
+                \array_pop($prefix);
                 if (\count($paths) !== $before) {
                     $options[$key] = $stripped;
                 }

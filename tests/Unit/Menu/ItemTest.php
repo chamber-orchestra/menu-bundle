@@ -19,6 +19,30 @@ use PHPUnit\Framework\TestCase;
 final class ItemTest extends TestCase
 {
     #[Test]
+    public function callbackPathsDoNotLeakParentSegmentsAcrossBranches(): void
+    {
+        $fn = static fn (): int => 7;
+        $options = [
+            'attributes' => ['plain' => [1, 2], 'icon' => [4 => ['label' => $fn]]],
+            'extras' => [2 => $fn, 'tree' => ['leaf' => $fn]],
+            'badge' => $fn,
+        ];
+        $item = new Item('multi', $options);
+        $payload = $item->__serialize();
+        self::assertSame([
+            ['attributes', 'icon', 4, 'label'],
+            ['extras', 2],
+            ['extras', 'tree', 'leaf'],
+            ['badge'],
+        ], $payload['closures']);
+        self::assertSame($options['attributes'], $item->getOption('attributes'));
+        $copy = \unserialize(\serialize($item));
+        self::assertSame($payload, $copy->__serialize());
+        $copy->restoreClosures($item);
+        self::assertSame($options['extras'], $copy->getOption('extras'));
+    }
+
+    #[Test]
     public function prependReindexesSparseKeysAndLeavesTheOldCollectionAlone(): void
     {
         $item = new Item('root');
