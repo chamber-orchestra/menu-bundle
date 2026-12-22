@@ -19,8 +19,12 @@ class Matcher implements ResetInterface
 {
     /** @var \WeakMap<Item, bool> */
     private \WeakMap $cache;
-    /** @var iterable<VoterInterface> */
-    private iterable $voters = [];
+    /** @var array<array-key, VoterInterface> */
+    private array $voters = [];
+    /** @var \IteratorAggregate<array-key, VoterInterface>|null */
+    private ?\IteratorAggregate $source = null;
+    /** @var \Generator<int, VoterInterface>|null */
+    private ?\Generator $pending = null;
 
     public function __construct()
     {
@@ -32,7 +36,22 @@ class Matcher implements ResetInterface
      */
     public function addVoters(iterable $voters): void
     {
-        $this->voters = $voters;
+        $this->cache = new \WeakMap();
+        $this->source = $voters instanceof \IteratorAggregate ? $voters : null;
+        $this->voters = \is_array($voters) ? $voters : [];
+        $this->pending = \is_array($voters) ? null : self::defer($voters);
+    }
+
+    /**
+     * @param iterable<VoterInterface> $voters
+     *
+     * @return \Generator<int, VoterInterface>
+     */
+    private static function defer(iterable $voters): \Generator
+    {
+        foreach ($voters as $voter) {
+            yield $voter;
+        }
     }
 
     public function isCurrent(Item $item): bool
@@ -41,18 +60,35 @@ class Matcher implements ResetInterface
             return $cached;
         }
 
-        $current = false;
         foreach ($this->voters as $voter) {
-            $result = $voter->matchItem($item);
-            if (null !== $result) {
-                $current = $result;
-                break;
+            if (null !== $result = $voter->matchItem($item)) {
+                return $this->cache[$item] = $result;
             }
         }
 
-        $this->cache[$item] = $current;
+        return $this->cache[$item] = null !== $this->pending && $this->resolvePending($item, $this->pending);
+    }
 
-        return $current;
+    /** @param \Generator<int, VoterInterface> $pending */
+    private function resolvePending(Item $item, \Generator $pending): bool
+    {
+        // A decisive vote leaves the iterator on the last resolved service.
+        // Resolve the next one only if a later item needs it.
+        while (true) {
+            if ([] !== $this->voters) {
+                $pending->next();
+            }
+            if (!$pending->valid()) {
+                $this->pending = null;
+
+                return false;
+            }
+            $voter = $pending->current();
+            $this->voters[] = $voter;
+            if (null !== $result = $voter->matchItem($item)) {
+                return $result;
+            }
+        }
     }
 
     public function isAncestor(Item $item, ?int $depth = null): bool
@@ -109,6 +145,10 @@ class Matcher implements ResetInterface
 
     public function reset(): void
     {
+        if (null !== $this->source) {
+            $this->voters = [];
+            $this->pending = self::defer($this->source);
+        }
         $this->cache = new \WeakMap();
     }
 

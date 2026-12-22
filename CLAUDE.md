@@ -111,7 +111,7 @@ Services are autowired and autoconfigured via `src/Resources/config/services.php
 
 ## Matching and cache restoration
 
-- In `src/Matcher/Matcher.php`, cache both true and false votes by item identity. Keep the first decisive vote and respect finite depth and subclass overrides when optimizing ancestor searches.
+- In `src/Matcher/Matcher.php`, cache both true and false votes by item identity. Resolve tagged voters lazily once per request. Clear votes when replacing voters and restart rewindable sources on reset. Keep the first decisive vote and respect finite depth and subclass overrides when optimizing ancestor searches.
 - Keep `RouteVoter::reset()` responsible for releasing the previous request, route and parameters. Exercise two different requests in the same worker and verify discarded menu items can be collected.
 - Cache identity includes build options in both cache layers. Keep the v4 key scheme in sync with README.md. Unsupported objects and nested structures bypass caching. Include implicit access context in getCacheKey().
 - Restore callbacks by sibling name and occurrence. Test reordering, repeated names, nested options, no callbacks and a warm cache. Dynamic badges and counters belong in runtime extensions.

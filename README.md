@@ -296,6 +296,8 @@ $builder->add('blog', [
 
 ### Custom Voters
 
+The matcher resolves tagged voter services lazily in priority order. A decisive vote stops lookup. Other items can reuse the services already resolved in this request. A worker reset clears item votes and starts a fresh traversal of the tagged services. When registering voters manually, supply an array or a rewindable iterable for request-specific services. A one-shot generator can only supply its instances once.
+
 Implement `VoterInterface` to add custom matching logic. Custom voters are auto-tagged and used alongside `RouteVoter`:
 
 ```php

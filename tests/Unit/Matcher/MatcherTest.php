@@ -27,6 +27,64 @@ final class MatcherTest extends TestCase
     }
 
     #[Test]
+    public function taggedVotersResolveOncePerResetAndStayLazyUntilNeeded(): void
+    {
+        $first = $this->createStub(VoterInterface::class);
+        $first->method('matchItem')->willReturnCallback(static fn (Item $item): ?bool => 'hit' === $item->getName() ? true : null);
+        $second = $this->makeVoter(false);
+        $voters = new class($first, $second) implements \IteratorAggregate {
+            public array $resolved = [];
+
+            public function __construct(private VoterInterface $first, private VoterInterface $second)
+            {
+            }
+
+            public function getIterator(): \Traversable
+            {
+                $this->resolved[] = 'first';
+                yield $this->first;
+                $this->resolved[] = 'second';
+                yield $this->second;
+            }
+        };
+        $this->matcher->addVoters($voters);
+        self::assertSame([], $voters->resolved);
+        self::assertTrue($this->matcher->isCurrent(new Item('hit')));
+        self::assertSame(['first'], $voters->resolved);
+        self::assertFalse($this->matcher->isCurrent(new Item('first miss')));
+        self::assertFalse($this->matcher->isCurrent(new Item('second miss')));
+        self::assertSame(['first', 'second'], $voters->resolved);
+
+        $this->matcher->reset();
+        self::assertTrue($this->matcher->isCurrent(new Item('hit')));
+        self::assertSame(['first', 'second', 'first'], $voters->resolved);
+    }
+
+    #[Test]
+    public function aOneShotVoterGeneratorWorksForMultipleItemsAndAfterReset(): void
+    {
+        $voters = (function (): \Generator {
+            yield $this->makeVoter(null);
+            yield $this->makeVoter(true);
+        })();
+        $this->matcher->addVoters($voters);
+        self::assertTrue($this->matcher->isCurrent(new Item('a')));
+        self::assertTrue($this->matcher->isCurrent(new Item('b')));
+        $this->matcher->reset();
+        self::assertTrue($this->matcher->isCurrent(new Item('c')));
+    }
+
+    #[Test]
+    public function replacingVotersInvalidatesPreviousVotes(): void
+    {
+        $item = new Item('same');
+        $this->matcher->addVoters([$this->makeVoter(false)]);
+        self::assertFalse($this->matcher->isCurrent($item));
+        $this->matcher->addVoters([$this->makeVoter(true)]);
+        self::assertTrue($this->matcher->isCurrent($item));
+    }
+
+    #[Test]
     public function aLeafCanGainChildrenWhileItsVoteIsBeingEvaluated(): void
     {
         $branch = new Item('branch');
