@@ -141,13 +141,24 @@ class NavigationFactory implements ResetInterface
         }
     }
 
+    /**
+     * ArrayCollection returns its backing array by value with copy-on-write. Avoid
+     * allocating an iterator per node while retaining custom Item iterators.
+     *
+     * @return iterable<int, Item>
+     */
+    private static function children(Item $item): iterable
+    {
+        return Item::class === $item::class ? $item->getChildren()->toArray() : $item;
+    }
+
     private function hasPendingClosures(Item $item): bool
     {
         if ($item->hasPendingClosures()) {
             return true;
         }
 
-        foreach ($item as $child) {
+        foreach (self::children($item) as $child) {
             if ($this->hasPendingClosures($child)) {
                 return true;
             }
@@ -162,14 +173,18 @@ class NavigationFactory implements ResetInterface
             $cached->restoreClosures($fresh);
         }
 
+        if (Item::class === $cached::class && 0 === $cached->count()) {
+            return;
+        }
+
         // Siblings may share a name: match by name plus occurrence number.
         $freshChildren = [];
         $seen = [];
-        foreach ($fresh as $child) {
+        foreach (self::children($fresh) as $child) {
             $freshChildren[$child->getName()][] = $child;
         }
 
-        foreach ($cached as $child) {
+        foreach (self::children($cached) as $child) {
             $name = $child->getName();
             $index = $seen[$name] = ($seen[$name] ?? -1) + 1;
             if (!isset($freshChildren[$name][$index])) {
@@ -181,11 +196,15 @@ class NavigationFactory implements ResetInterface
 
     private function applyRuntimeExtensions(Item $item): void
     {
+        if ([] === $this->runtimeExtensions) {
+            return;
+        }
+
         foreach ($this->runtimeExtensions as $extension) {
             $extension->processItem($item);
         }
 
-        foreach ($item as $child) {
+        foreach (self::children($item) as $child) {
             $this->applyRuntimeExtensions($child);
         }
     }

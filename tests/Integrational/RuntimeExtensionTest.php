@@ -19,6 +19,7 @@ use ChamberOrchestra\MenuBundle\Factory\Factory;
 use ChamberOrchestra\MenuBundle\Menu\Item;
 use ChamberOrchestra\MenuBundle\Menu\MenuBuilder;
 use ChamberOrchestra\MenuBundle\Navigation\AbstractCachedNavigation;
+use ChamberOrchestra\MenuBundle\Navigation\ClosureNavigation;
 use ChamberOrchestra\MenuBundle\NavigationFactory;
 use ChamberOrchestra\MenuBundle\Registry\NavigationRegistry;
 use PHPUnit\Framework\Attributes\Test;
@@ -42,6 +43,42 @@ final class RuntimeExtensionTest extends TestCase
         $this->factory = new Factory();
         $this->registry = $this->createStub(NavigationRegistry::class);
         $this->cache = new TagAwareAdapter(new ArrayAdapter());
+    }
+
+    #[Test]
+    public function skipTraversalWithoutExtensionsAndRespectCustomIteratorsWithExtensions(): void
+    {
+        $root = new class('root') extends Item {
+            public int $iterations = 0;
+
+            public function getIterator(): \Traversable
+            {
+                ++$this->iterations;
+
+                yield new Item('virtual');
+            }
+        };
+        $items = $this->createStub(Factory::class);
+        $items->method('createItem')->willReturn($root);
+        $factory = new NavigationFactory($this->registry, $items, $this->cache);
+        $nav = new ClosureNavigation(static function (MenuBuilder $builder): void {
+        });
+
+        self::assertSame($root, $factory->create($nav, []));
+        self::assertSame(0, $root->iterations);
+
+        $extension = new class implements RuntimeExtensionInterface {
+            public array $names = [];
+
+            public function processItem(Item $item): void
+            {
+                $this->names[] = $item->getName();
+            }
+        };
+        $factory->addRuntimeExtensions([$extension]);
+        $factory->create($nav, []);
+        self::assertSame(['root', 'virtual'], $extension->names);
+        self::assertSame(1, $root->iterations);
     }
 
     #[Test]
