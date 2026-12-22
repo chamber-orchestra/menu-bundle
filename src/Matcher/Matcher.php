@@ -60,31 +60,37 @@ class Matcher implements ResetInterface
             return $cached;
         }
 
+        if (null !== $this->pending) {
+            return $this->cache[$item] = $this->resolvePending($item, $this->pending);
+        }
+
         foreach ($this->voters as $voter) {
             if (null !== $result = $voter->matchItem($item)) {
                 return $this->cache[$item] = $result;
             }
         }
 
-        return $this->cache[$item] = null !== $this->pending && $this->resolvePending($item, $this->pending);
+        return $this->cache[$item] = false;
     }
 
     /** @param \Generator<int, VoterInterface> $pending */
     private function resolvePending(Item $item, \Generator $pending): bool
     {
-        // A decisive vote leaves the iterator on the last resolved service.
-        // Resolve the next one only if a later item needs it.
-        while (true) {
-            if ([] !== $this->voters) {
-                $pending->next();
-            }
-            if (!$pending->valid()) {
-                $this->pending = null;
+        // A voter can recursively match a different item and resolve more
+        // services. Each call needs its own position in the shared list.
+        for ($index = 0;; ++$index) {
+            if (!isset($this->voters[$index])) {
+                if ($index > 0) {
+                    $pending->next();
+                }
+                if (!$pending->valid()) {
+                    $this->pending = null;
 
-                return false;
+                    return false;
+                }
+                $this->voters[] = $pending->current();
             }
-            $voter = $pending->current();
-            $this->voters[] = $voter;
+            $voter = $this->voters[$index];
             if (null !== $result = $voter->matchItem($item)) {
                 return $result;
             }

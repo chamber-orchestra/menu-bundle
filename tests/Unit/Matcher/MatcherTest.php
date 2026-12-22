@@ -27,6 +27,27 @@ final class MatcherTest extends TestCase
     }
 
     #[Test]
+    public function nestedMatchDoesNotSkipLazyVotersForTheOuterItem(): void
+    {
+        $outer = new Item('outer');
+        $inner = new Item('inner');
+        $first = $this->createStub(VoterInterface::class);
+        $first->method('matchItem')->willReturnCallback(function (Item $item) use ($outer, $inner): ?bool {
+            if ($outer === $item) {
+                self::assertFalse($this->matcher->isCurrent($inner));
+            }
+
+            return null;
+        });
+        $second = $this->createStub(VoterInterface::class);
+        $second->method('matchItem')->willReturnCallback(static fn (Item $item): bool => $outer === $item);
+        $this->matcher->addVoters(new \ArrayObject([$first, $second, $this->makeVoter(false)]));
+
+        self::assertTrue($this->matcher->isCurrent($outer));
+        self::assertFalse($this->matcher->isCurrent($inner));
+    }
+
+    #[Test]
     public function taggedVotersResolveOncePerResetAndStayLazyUntilNeeded(): void
     {
         $first = $this->createStub(VoterInterface::class);
