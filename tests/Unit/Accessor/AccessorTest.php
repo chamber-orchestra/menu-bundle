@@ -32,6 +32,22 @@ final class AccessorTest extends TestCase
     }
 
     #[Test]
+    public function perItemCacheReleasesDiscardedItemsAndIsolatesEqualNames(): void
+    {
+        $this->authChecker->expects(self::once())->method('isGranted')->willReturn(false);
+        $denied = new Item('same', ['roles' => ['ROLE_ADMIN']]);
+        $open = new Item('same');
+        $weak = \WeakReference::create($denied);
+
+        self::assertFalse($this->accessor->hasAccess($denied));
+        self::assertTrue($this->accessor->hasAccess($open));
+        self::assertFalse($this->accessor->hasAccess($denied));
+        unset($denied);
+        self::assertNull($weak->get());
+        self::assertTrue($this->accessor->hasAccess($open));
+    }
+
+    #[Test]
     public function hasAccessReturnsTrueWhenItemHasNoRoles(): void
     {
         $this->authChecker->expects(self::never())->method('isGranted');

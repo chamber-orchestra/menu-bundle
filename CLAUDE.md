@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A Symfony bundle providing a reusable navigation/menu system — navigation builders, item trees, route-based matching, role-based access, Twig rendering, and optional caching.
 
 **Package:** `chamber-orchestra/menu-bundle`
-**Requirements:** PHP ^8.5, `ext-ds`
+**Requirements:** PHP ^8.5
 **Namespace:** `ChamberOrchestra\MenuBundle` (PSR-4 from `src/`)
 **Bundle class:** `ChamberOrchestraMenuBundle`
 
@@ -84,7 +84,7 @@ The built-in `RouteVoter` handles route-based matching.
 
 ### Access Control (`src/Accessor/`)
 
-- `Accessor` — checks `AuthorizationChecker` against item `roles`; results cached with `Ds\Map` (item-level) and array (role-level)
+- `Accessor` — checks `AuthorizationChecker` against item `roles`; results cached with `WeakMap` (item-level) and array (role-level)
 - Available in Twig templates as `accessor`; call `accessor.hasAccess(item)` to gate rendering
 
 ### Rendering (`src/Renderer/`, `src/Twig/`)
@@ -138,7 +138,7 @@ Services are autowired and autoconfigured via `src/Resources/config/services.php
 
 ## Dependencies
 
-- Requires PHP 8.5, `ext-ds`, Symfony 8.2 components (`config`, `dependency-injection`, `http-foundation`, `http-kernel`, `routing`, `security-core`), `symfony/cache-contracts`, `doctrine/collections`, `twig/twig`
+- Requires PHP 8.5, Symfony 8.2 components (`config`, `dependency-injection`, `http-foundation`, `http-kernel`, `routing`, `security-core`), `symfony/cache-contracts`, `doctrine/collections`, `twig/twig`
 - Dev: PHPUnit 13, PHPStan, `php-cs-fixer`, `symfony/cache`
 - Main branch is `main`
 

@@ -58,9 +58,10 @@
     },
     "require": {
         "php": "^8.5",
-        "ext-ds": "*",
         "doctrine/collections": "^2.6 || ^3.1",
-        "symfony/cache-contracts": "^3.7",
+        "psr/log": "^1.1 || ^2.0 || ^3.0",
+        "symfony/cache": "8.2.*",
+        "symfony/cache-contracts": "^3.8.1",
         "symfony/config": "8.2.*",
         "symfony/dependency-injection": "8.2.*",
         "symfony/http-foundation": "8.2.*",
@@ -74,7 +75,6 @@
         "friendsofphp/php-cs-fixer": "^3.95",
         "phpstan/phpstan": "^2.2",
         "phpunit/phpunit": "^13.3",
-        "symfony/cache": "8.2.*",
     "symfony/framework-bundle": "8.2.*",
     "symfony/security-bundle": "8.2.*",
     "symfony/twig-bundle": "8.2.*"

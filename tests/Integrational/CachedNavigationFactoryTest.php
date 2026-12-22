@@ -21,6 +21,8 @@ use ChamberOrchestra\MenuBundle\NavigationFactory;
 use ChamberOrchestra\MenuBundle\Registry\NavigationRegistry;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Cache\CacheItemInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Contracts\Cache\CacheInterface;
@@ -39,6 +41,41 @@ final class CachedNavigationFactoryTest extends TestCase
         $this->factory = new Factory();
         $this->cache = new TagAwareAdapter(new ArrayAdapter());
         $this->registry = $this->createStub(NavigationRegistry::class);
+    }
+
+    #[Test]
+    public function failedWritesReturnTheTreeAndWarnOnceEvenAcrossResets(): void
+    {
+        $cache = new class(new ArrayAdapter()) extends TagAwareAdapter {
+            public function save(CacheItemInterface $item): bool
+            {
+                return false;
+            }
+        };
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('warning')->with('Failed to save a navigation cache entry.', [])
+            ->willThrowException(new \RuntimeException('disk full'));
+        $factory = new NavigationFactory($this->registry, $this->factory, $cache, logger: $logger);
+        $nav = $this->makeNav();
+        $tree = $factory->create($nav, []);
+        self::assertCount(1, $tree);
+        self::assertSame($tree, $factory->create($nav, []));
+        $factory->reset();
+        self::assertCount(1, $factory->create($nav, []));
+        self::assertSame(2, $nav->buildCount);
+    }
+
+    #[Test]
+    public function successfulWritesAndHitsStaySilent(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('warning');
+        $factory = new NavigationFactory($this->registry, $this->factory, $this->cache, logger: $logger);
+        $nav = $this->makeNav();
+        $factory->create($nav, []);
+        $factory->reset();
+        $factory->create($nav, []);
+        self::assertSame(1, $nav->buildCount);
     }
 
     #[Test]

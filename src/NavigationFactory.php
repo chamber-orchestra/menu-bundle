@@ -19,6 +19,7 @@ use ChamberOrchestra\MenuBundle\Menu\MenuBuilder;
 use ChamberOrchestra\MenuBundle\Navigation\NavigationInterface;
 use ChamberOrchestra\MenuBundle\Navigation\RuntimeCallbacksInterface;
 use ChamberOrchestra\MenuBundle\Registry\NavigationRegistry;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Contracts\Cache\CacheInterface;
@@ -34,6 +35,7 @@ class NavigationFactory implements ResetInterface
         'namespace' => '$NAVIGATION$',
     ];
     private readonly CacheInterface $cache;
+    private int $nextCacheWarning = 0;
     /** @var list<RuntimeExtensionInterface> */
     private array $runtimeExtensions = [];
 
@@ -45,6 +47,7 @@ class NavigationFactory implements ResetInterface
         private readonly Factory $factory,
         ?CacheInterface $cache = null,
         array $options = [],
+        private readonly ?LoggerInterface $logger = null,
     ) {
         $this->cache = $cache ?? new TagAwareAdapter(new ArrayAdapter());
         $this->options = \array_replace($this->options, $options);
@@ -89,7 +92,12 @@ class NavigationFactory implements ResetInterface
                 return $builder->build();
             },
             $nav->getCacheBeta(),
+            $metadata,
         );
+
+        if ($metadata[ItemInterface::METADATA_SAVE_FAILED] ?? false) {
+            $this->reportFailedSave();
+        }
 
         if (!$miss && $this->hasPendingClosures($cached)) {
             // Closures are not serializable: take them from a fresh build, the static tree stays cached.
@@ -106,6 +114,21 @@ class NavigationFactory implements ResetInterface
     public function reset(): void
     {
         $this->built = [];
+    }
+
+    private function reportFailedSave(): void
+    {
+        $now = \time();
+        if (null === $this->logger || $now < $this->nextCacheWarning) {
+            return;
+        }
+
+        $this->nextCacheWarning = $now + 60;
+        try {
+            $this->logger->warning('Failed to save a navigation cache entry.', []);
+        } catch (\Throwable) {
+            // Keep the tree available when cache and log writes both fail.
+        }
     }
 
     /**

@@ -40,10 +40,10 @@ A **Symfony 8** bundle for building navigation menus, sidebars, and breadcrumbs 
 | Dependency | Version |
 |---|---|
 | PHP | `^8.5` |
-| ext-ds | `*` |
-| doctrine/collections | `^2.0 \|\| ^3.0` |
-| symfony/\* | `^8.0` |
-| symfony/translation-contracts | `^3.4` |
+| doctrine/collections | `^2.6 \|\| ^3.1` |
+| Symfony components including symfony/cache | `8.2.*` |
+| symfony/cache-contracts | `^3.8.1` |
+| symfony/translation-contracts | `^3.7` |
 | twig/twig | `^3.29 \|\| ^4.0` |
 
 ---
@@ -187,6 +187,10 @@ AbstractNavigation                     (base: 0 TTL, no tags)
 | `ClosureNavigation` | 0 (configurable) | none | Quick one-off menus; optionally cacheable |
 
 All navigations are deduped within the same request via `NavigationFactory`. When a PSR-6 `CacheInterface` (tag-aware) is wired in, `AbstractCachedNavigation` stores the tree across requests. Without one, an in-memory `ArrayAdapter` is used automatically.
+
+If Symfony reports a failed cache save, the factory still serves the built menu. When a PSR logger is available, it emits at most one warning per minute per factory instance. The warning contains no cache keys, options or menu data.
+
+The access checker caches decisions by item identity in a native WeakMap. Discarded items can be collected before the next reset. A reset clears both item and role decisions.
 
 Dynamic data (badges, counters) does not require sacrificing the cache — use runtime extensions instead. On a cache hit, closure options are restored by calling `build()` again; for an expensive `build()` implement `RuntimeCallbacksInterface::buildCallbacks()`, which adds the same item names/order with the closures but skips the expensive work.
 

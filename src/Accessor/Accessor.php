@@ -13,7 +13,6 @@ namespace ChamberOrchestra\MenuBundle\Accessor;
 
 use ChamberOrchestra\MenuBundle\Menu\Item;
 use Doctrine\Common\Collections\Collection;
-use Ds\Map;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -21,18 +20,18 @@ class Accessor implements ResetInterface
 {
     /** @var array<string, bool> */
     private array $grants = [];
-    /** @var Map<Item, bool> */
-    private Map $map;
+    /** @var \WeakMap<Item, bool> */
+    private \WeakMap $map;
 
     public function __construct(private readonly AuthorizationCheckerInterface $authorizationChecker)
     {
-        $this->map = new Map();
+        $this->map = new \WeakMap();
     }
 
     public function reset(): void
     {
         $this->grants = [];
-        $this->map = new Map();
+        $this->map = new \WeakMap();
     }
 
     public function hasAccess(Item $item): bool
@@ -56,14 +55,7 @@ class Accessor implements ResetInterface
 
     private function hasAccessToItem(Item $item): bool
     {
-        if ($this->map->hasKey($item)) {
-            return (bool) $this->map->get($item);
-        }
-
-        $isGranted = $this->isGranted($item);
-        $this->map->put($item, $isGranted);
-
-        return $isGranted;
+        return $this->map[$item] ??= $this->isGranted($item);
     }
 
     private function isGranted(Item $item): bool
