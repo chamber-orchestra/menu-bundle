@@ -17,14 +17,14 @@ use Symfony\Contracts\Service\ResetInterface;
 
 class Matcher implements ResetInterface
 {
-    /** @var \SplObjectStorage<Item, bool> */
-    private \SplObjectStorage $cache;
+    /** @var \WeakMap<Item, bool> */
+    private \WeakMap $cache;
     /** @var iterable<VoterInterface> */
     private iterable $voters = [];
 
     public function __construct()
     {
-        $this->cache = new \SplObjectStorage();
+        $this->cache = new \WeakMap();
     }
 
     /**
@@ -38,7 +38,7 @@ class Matcher implements ResetInterface
     public function isCurrent(Item $item): bool
     {
         if (isset($this->cache[$item])) {
-            return (bool) $this->cache[$item];
+            return $this->cache[$item];
         }
 
         $current = false;
@@ -73,7 +73,7 @@ class Matcher implements ResetInterface
 
     public function reset(): void
     {
-        $this->cache->removeAll($this->cache);
+        $this->cache = new \WeakMap();
     }
 
     public function clear(): void

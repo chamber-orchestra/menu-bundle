@@ -27,6 +27,17 @@ final class MatcherTest extends TestCase
     }
 
     #[Test]
+    public function cacheDoesNotRetainDiscardedItems(): void
+    {
+        $item = new Item('temporary');
+        $reference = \WeakReference::create($item);
+        self::assertFalse($this->matcher->isCurrent($item));
+        self::assertFalse($this->matcher->isCurrent($item));
+        unset($item);
+        self::assertNull($reference->get());
+    }
+
+    #[Test]
     public function isCurrentReturnsFalseWithNoVoters(): void
     {
         self::assertFalse($this->matcher->isCurrent(new Item('home')));
@@ -88,6 +99,7 @@ final class MatcherTest extends TestCase
 
         $item = new Item('home');
         $this->matcher->isCurrent($item);
+        self::assertFalse($this->matcher->isCurrent($item));
         $this->matcher->clear();
         $this->matcher->isCurrent($item); // voter called again
     }
