@@ -27,6 +27,19 @@ final class MatcherTest extends TestCase
     }
 
     #[Test]
+    public function cachedFalseRemainsDistinctFromAnUnseenItemUntilReset(): void
+    {
+        $voter = $this->createMock(VoterInterface::class);
+        $voter->expects(self::exactly(2))->method('matchItem')->willReturn(false, true);
+        $this->matcher->addVoters([$voter]);
+        $item = new Item('root');
+        self::assertFalse($this->matcher->isCurrent($item));
+        self::assertFalse($this->matcher->isCurrent($item));
+        $this->matcher->reset();
+        self::assertTrue($this->matcher->isCurrent($item));
+    }
+
+    #[Test]
     public function cacheDoesNotRetainDiscardedItems(): void
     {
         $item = new Item('temporary');

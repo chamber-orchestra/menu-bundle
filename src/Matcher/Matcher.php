@@ -37,8 +37,8 @@ class Matcher implements ResetInterface
 
     public function isCurrent(Item $item): bool
     {
-        if (isset($this->cache[$item])) {
-            return $this->cache[$item];
+        if (null !== $cached = $this->cache[$item] ?? null) {
+            return $cached;
         }
 
         $current = false;
