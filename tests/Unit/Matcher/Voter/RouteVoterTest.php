@@ -32,6 +32,16 @@ final class RouteVoterTest extends TestCase
     }
 
     #[Test]
+    public function shorthandRegexFallsThroughToStrictParameterMatching(): void
+    {
+        $this->stack->push($this->makeRequest('admin_edit', ['_route_params' => ['id' => 5]]));
+        $routes = ['admin_(create|delete)', ['route' => 'admin_edit', 'route_params' => ['id' => '5']]];
+        self::assertNull($this->voter->matchItem(new Item('edit', ['routes' => $routes])));
+        $routes[] = 'admin_e.it';
+        self::assertTrue($this->voter->matchItem(new Item('edit', ['routes' => $routes])));
+    }
+
+    #[Test]
     public function workerResetReleasesRequestAndRouteParameters(): void
     {
         $parameter = new \stdClass();

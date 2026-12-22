@@ -61,7 +61,10 @@ class RouteVoter implements VoterInterface, ResetInterface
 
         foreach ($routes as $testedRoute) {
             if (\is_string($testedRoute)) {
-                $testedRoute = ['route' => $testedRoute];
+                if (\preg_match('/^'.$testedRoute.'$/', $this->lastRoute)) {
+                    return true;
+                }
+                continue;
             }
 
             if (!\is_array($testedRoute)) {
