@@ -30,6 +30,26 @@ final class RoutingExtensionTest extends TestCase
     }
 
     #[Test]
+    public function appendsContiguouslyAfterTheFinalAliasWasRemoved(): void
+    {
+        $this->generator->method('generate')->willReturn('/');
+        $routes = ['home', 'extra'];
+        unset($routes[1]);
+        $result = $this->ext->buildOptions(['route' => 'index', 'routes' => $routes]);
+        self::assertSame([0, 1], \array_keys($result['routes']));
+    }
+
+    #[Test]
+    public function normalizesSparseRouteKeysAndPreservesNestedParameters(): void
+    {
+        $this->generator->method('generate')->willReturn('/orders/2');
+        $input = ['route' => 'order', 'route_params' => ['filter' => ['id' => 2]], 'routes' => [5 => 'home', 9 => 'orders']];
+        $output = $this->ext->buildOptions($input);
+        self::assertSame(['home', 'orders', ['route' => 'order', 'route_params' => $input['route_params']]], $output['routes']);
+        self::assertSame([5 => 'home', 9 => 'orders'], $input['routes']);
+    }
+
+    #[Test]
     public function returnsOptionsUnchangedWhenNoRouteKey(): void
     {
         $this->generator->expects(self::never())->method('generate');

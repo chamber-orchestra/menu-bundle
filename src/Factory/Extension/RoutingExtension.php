@@ -40,15 +40,7 @@ class RoutingExtension implements ExtensionInterface
         $options['uri'] = $this->generator->generate($route, $params, $referenceType);
         /** @var array<int, array<string, mixed>> $existingRoutes */
         $existingRoutes = $options['routes'] ?? [];
-        $options['routes'] = \array_merge_recursive(
-            $existingRoutes,
-            [
-                [
-                    'route' => $route,
-                    'route_params' => $params,
-                ],
-            ]
-        );
+        $options['routes'] = [...$existingRoutes, ['route' => $route, 'route_params' => $params]];
 
         return $options;
     }
