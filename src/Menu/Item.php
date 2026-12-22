@@ -148,6 +148,12 @@ class Item implements \Countable, \IteratorAggregate
 
     public function setExtra(string $key, mixed $value): self
     {
+        if (\is_array($this->options['extras'] ?? null)) {
+            $this->options['extras'][$key] = $value;
+
+            return $this;
+        }
+
         /** @var array<string, mixed> $extras */
         $extras = $this->options['extras'] ?? [];
         $extras[$key] = $value;

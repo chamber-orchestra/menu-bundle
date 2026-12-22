@@ -19,6 +19,18 @@ use PHPUnit\Framework\TestCase;
 final class ItemTest extends TestCase
 {
     #[Test]
+    public function repeatedExtraWritesPreserveCallerOptionsAndSnapshots(): void
+    {
+        $options = ['extras' => ['badge' => 2, 'visible' => false]];
+        $item = new Item('home', $options);
+        $snapshot = $item->getOption('extras');
+        $item->setExtra('badge', 3)->setExtra('counters', ['unread' => 5]);
+        self::assertSame(['badge' => 2, 'visible' => false], $options['extras']);
+        self::assertSame($options['extras'], $snapshot);
+        self::assertSame(['badge' => 3, 'visible' => false, 'counters' => ['unread' => 5]], $item->getOption('extras'));
+    }
+
+    #[Test]
     public function serializationOnlyStripsCallbacksAndPreservesPendingPathsAcrossCacheWrites(): void
     {
         $options = [
