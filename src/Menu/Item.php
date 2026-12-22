@@ -211,8 +211,13 @@ class Item implements \Countable, \IteratorAggregate
             if ($value instanceof \Closure) {
                 $paths[] = [...$prefix, $key];
                 $options[$key] = null; // placeholder keeps key order
-            } elseif (\is_array($value)) {
-                $options[$key] = self::stripClosures($value, $paths, [...$prefix, $key]);
+            } elseif (\is_array($value) && [] !== $value) {
+                // Keep static branches shared with the live item via copy-on-write.
+                $before = \count($paths);
+                $stripped = self::stripClosures($value, $paths, [...$prefix, $key]);
+                if (\count($paths) !== $before) {
+                    $options[$key] = $stripped;
+                }
             }
         }
 

@@ -19,6 +19,28 @@ use PHPUnit\Framework\TestCase;
 final class ItemTest extends TestCase
 {
     #[Test]
+    public function serializationOnlyStripsCallbacksAndPreservesPendingPathsAcrossCacheWrites(): void
+    {
+        $options = [
+            'routes' => [['route' => 'home', 'route_params' => ['id' => 1]]],
+            'extras' => ['badges' => [2 => static fn (): int => 7, 6 => 'static']],
+        ];
+        $item = new Item('home', $options);
+        $data = $item->__serialize();
+
+        self::assertSame($options['routes'], $data['options']['routes']);
+        self::assertSame([2 => null, 6 => 'static'], $data['options']['extras']['badges']);
+        self::assertSame([['extras', 'badges', 2]], $data['closures']);
+        self::assertSame($options['extras'], $item->getOption('extras'));
+
+        /** @var Item $restored */
+        $restored = \unserialize(\serialize($item));
+        self::assertSame($data, $restored->__serialize());
+        $restored->restoreClosures($item);
+        self::assertSame($options['extras'], $restored->getOption('extras'));
+    }
+
+    #[Test]
     public function getName(): void
     {
         self::assertSame('home', new Item('home')->getName());
