@@ -12,6 +12,12 @@ A **Symfony 8** bundle for building navigation menus, sidebars, and breadcrumbs 
 
 ---
 
+## 8.2.3 — Navigation caching
+
+Cached navigation now varies by build options. The new key format ignores older entries, so expect a cold first lookup. Options containing objects or callbacks bypass caching. Route matches reuse patterns within a request and still check each link’s parameters.
+
+[Changes since v8.2.2](https://github.com/chamber-orchestra/menu-bundle/compare/v8.2.2...v8.2.3)
+
 ## Features
 
 - **Fluent builder API** — `add()`, `children()`, `end()` for deeply-nested trees

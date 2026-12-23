@@ -159,3 +159,7 @@ Use the [large-menu cases](README.md#large-menus-and-long-running-workers) to ch
 ## Testing Conventions
 
 - Use music thematics for test fixtures and naming (e.g., entity names like `Composition`, `Instrument`, `Rehearsal`, `Score`; file names like `symphony_no_5.pdf`, `violin_concerto.mp3`, `moonlight_sonata.jpg`; prefixes like `scores`, `recordings`)
+
+## Regression checks for 8.2.3
+
+Run `CachedNavigationFactoryTest` and `RouteVoterTest`. Compare two build contexts and two links with the same route and different parameters. Keep lazy voter order stable during nested matching and isolate state between requests.
